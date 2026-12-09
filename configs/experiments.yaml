@@ -1,0 +1,15 @@
+common:
+  epochs: 30
+  batch: 8
+  seed: 42
+  deterministic: true
+  workers: 2
+  patience: 0
+e1:
+  imgsz: 480
+e2:
+  imgsz: 640
+evaluation:
+  confidence: 0.25
+  nms_iou: 0.70
+  match_iou: 0.50
