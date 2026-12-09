@@ -86,3 +86,27 @@ The training of YoloV8n model was done for 100 epochs and was completed in 2.719
 2. Compare with 4 other models by YoloV8.
 3. Create ID tracking of workers and save bounding boxes of workers not wearing proper PPE.
 4. ML App deployment with alarm trigerring.
+
+## Лабораторная №3 — YOLOv8 и средства защиты
+
+Ветка `lab/03-ppe`. [Паспорт данных](data/README.md), [аудит](data/ppe-audit.md),
+[отчёт](reports/lab03-report.md). [Блокнот Colab](notebooks/lab03-colab.ipynb) содержит код
+и зафиксированное разбиение. В Colab выберите ускоритель GPU и выполните все ячейки.
+Выходной архив — `lab03-results.zip`.
+
+При запуске вне Colab требуется PyTorch с CUDA. Из корня:
+
+```bash
+python -m pip install -r requirements-lab03.txt
+python -m src.ppe_data --audit
+python -m pytest -q
+python -m src.ppe_train pilot
+python -m src.ppe_train e0
+python -m src.ppe_train e1
+python -m src.ppe_train e2
+python -m src.ppe_evaluate --onnx
+python -m pytest -q
+```
+
+Для контрольного предсказания на CPU: `python -m src.ppe_evaluate --predict ФАЙЛ.jpg --device cpu`.
+Локальные результаты сохраняются в `runs/`. Конфигурации E1/E2 — в `configs/experiments.yaml`.
