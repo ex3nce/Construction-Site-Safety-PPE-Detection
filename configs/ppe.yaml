@@ -1,0 +1,8 @@
+path: datasets/ppe
+train: images/train
+val: images/val
+test: images/test
+names:
+  0: hardhat
+  1: no-hardhat
+  2: safety vest
