@@ -15,7 +15,7 @@ from ultralytics import YOLO
 
 from .ppe_data import NAMES, ROOT, TARGET, read_image, save_image, validate
 from .ppe_errors import errors_for_frame, ground_truth, make_gallery
-from .ppe_train import RUNS, SETTINGS, dataset_path
+from .ppe_train import RUNS, SETTINGS, WEIGHTS_SHA256, dataset_path
 
 RESULTS = ROOT / "runs/submission"
 
@@ -172,7 +172,7 @@ def evaluate(device, export):
     hardware = {"platform": platform.platform(), "python": platform.python_version(),
                 "pytorch": torch.__version__, "ultralytics": ultralytics.__version__,
                 "cuda": torch.version.cuda, "gpu": torch.cuda.get_device_name(0) if device != "cpu" else None,
-                "device": device}
+                "device": device, "initial_weights_sha256": WEIGHTS_SHA256}
     dump(RESULTS / "environment.json", hardware)
     lines = {"winner_validation": winner, "test_images": len(test), "test_counts": counts,
              "validation_selection": selection, "models": {}}
@@ -192,11 +192,15 @@ def evaluate(device, export):
         records, raw = get_records(model, test, device, size)
         dump(RESULTS / run / "predictions.json", raw)
         raw_mistakes = [err[0] for _, _, _, _, errors in records for err in errors]
+        small_total = sum(area <= .012 for _, _, truth, _, _ in records for _, _, area in truth)
+        small_missed = raw_mistakes.count("small-miss")
         fp = sum(k in {"false-positive", "low-iou", "class-confusion"} for k in raw_mistakes)
         critical_fp = sum(r[3][j][0] == 1 for r in records for kind, j, _, _ in r[4]
                           if j >= 0 and kind in {"false-positive", "low-iou", "class-confusion"})
         lines["models"][run] = {"map50": float(box.map50), "map50_95": float(box.map),
                                 "class_metrics": per_class, "latency": benchmark(model, test, device, size),
+                                "small_objects": small_total, "small_objects_missed": small_missed,
+                                "small_recall": 1 - small_missed / small_total if small_total else None,
                                 "fp_per_100_frames": 100 * fp / len(test),
                                 "no_hardhat_fp_per_100_frames": 100 * critical_fp / len(test)}
         for filename in ("args.yaml", "results.csv"):

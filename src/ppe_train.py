@@ -2,16 +2,31 @@
 import argparse
 import json
 import random
-from pathlib import Path
+from urllib.request import urlretrieve
 
 import torch
 import yaml
 from ultralytics import YOLO
 
-from .ppe_data import ROOT, TARGET, read_image, save_image, validate
+from .ppe_data import ROOT, TARGET, digest, read_image, save_image, validate
 
 RUNS = ROOT / "runs/ppe"
 SETTINGS = yaml.safe_load((ROOT / "configs/experiments.yaml").read_text(encoding="utf-8"))
+START_WEIGHTS = ROOT / "yolov8n.pt"
+WEIGHTS_URL = "https://github.com/ultralytics/assets/releases/download/v8.3.0/yolov8n.pt"
+WEIGHTS_SHA256 = "f59b3d833e2ff32e194b5bb8e08d211dc7c5bdf144b90d2c8412c47ccfc83b36"
+
+
+def pretrained():
+    if not START_WEIGHTS.is_file():
+        temporary = START_WEIGHTS.with_suffix(".download")
+        urlretrieve(WEIGHTS_URL, temporary)
+        if digest(temporary) != WEIGHTS_SHA256:
+            raise ValueError("Unexpected checkpoint checksum")
+        temporary.replace(START_WEIGHTS)
+    if digest(START_WEIGHTS) != WEIGHTS_SHA256:
+        raise ValueError("Unexpected checkpoint checksum")
+    return YOLO(str(START_WEIGHTS))
 
 
 def dataset_path():
@@ -29,7 +44,7 @@ def execute(stage, device):
     if device != "cpu" and not torch.cuda.is_available():
         raise RuntimeError("CUDA GPU not available. Enable GPU in the runtime settings.")
     if stage == "e0":
-        model = YOLO("yolov8n.pt")
+        model = pretrained()
         examples = random.Random(42).sample([e for e in manifest["images"] if e["split"] == "train"], 10)
         output = []
         for e in examples:
@@ -47,8 +62,8 @@ def execute(stage, device):
     if stage == "pilot":
         config["epochs"] = 1
         config["plots"] = False
-    YOLO("yolov8n.pt").train(data=path, device=device, project=str(RUNS), name=stage,
-                            exist_ok=True, **config)
+    pretrained().train(data=path, device=device, project=str(RUNS), name=stage,
+                       exist_ok=True, **config)
 
 
 if __name__ == "__main__":
