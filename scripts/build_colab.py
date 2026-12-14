@@ -47,7 +47,15 @@ payload = {payload!r}
 with zipfile.ZipFile(io.BytesIO(base64.b64decode(payload))) as archive:
     archive.extractall(work)
 subprocess.run(["nvidia-smi", "--query-gpu=name,memory.total", "--format=csv"], check=True)
-subprocess.run([sys.executable, "-m", "pip", "install", "-q", "-r", "requirements-lab03.txt"],
+if sys.version_info >= (3, 13):
+    requirements = work / "requirements-lab03.txt"
+    requirements.write_text(
+        requirements.read_text(encoding="utf-8")
+        .replace("numpy==1.26.4", "numpy==2.2.6")
+        .replace("onnx==1.17.0", "onnx==1.18.0"),
+        encoding="utf-8",
+    )
+subprocess.run([sys.executable, "-m", "pip", "install", "-r", "requirements-lab03.txt"],
                cwd=work, check=True)
 
 def run(*arguments):
